@@ -1,7 +1,5 @@
 # Core
 sqlalchemy>=2.0
-duckdb>=1.0
-duckdb-engine
 psycopg[binary]
 sqlglot
 pandas
@@ -15,7 +13,6 @@ plotly
 streamlit
 
 # Config
-pydantic-settings
 python-dotenv
 pyyaml
 
