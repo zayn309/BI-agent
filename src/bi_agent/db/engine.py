@@ -1,1 +1,1 @@
-"""SQLAlchemy engine creation (DuckDB / PostgreSQL), read-only connections."""
+"""SQLAlchemy engine creation for PostgreSQL, read-only connections."""
