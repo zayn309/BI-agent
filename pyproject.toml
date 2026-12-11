@@ -5,8 +5,6 @@ description = "Natural language data analyst & BI agent"
 requires-python = ">=3.11"
 dependencies = [
     "sqlalchemy>=2.0",
-    "duckdb>=1.0",
-    "duckdb-engine",
     "psycopg[binary]",
     "sqlglot",
     "pandas",
@@ -15,7 +13,6 @@ dependencies = [
     "langgraph",
     "google-genai",
     "python-dotenv",
-    "pydantic-settings",
     "pyyaml",
 ]
 
