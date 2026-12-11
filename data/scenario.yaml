@@ -16,7 +16,7 @@ meta:
     sales: 20000
     subscriptions: 3000
     marketing_campaigns: 300
-    expense_rows: 6000
+    expense_rows: 6000                 # minimum 1974: one row per month (47) x department (7) x category (6)
 
 # Products: the same 7 items as the original dump.
 # list_price is today's price. Price history is used for sales and subscriptions.
@@ -93,14 +93,17 @@ expenses:
     Finance: 60000
     Operations: 130000
     R&D: 150000
-  category_share:
-    Salaries: 0.55
-    Software: 0.12
-    Marketing: 0.10
-    Travel: 0.08
-    Office Supplies: 0.05
-    Utilities: 0.10
+  department_category_share:           # each department's own spending mix; each row sums to 1
+    IT:         { Salaries: 0.50, Software: 0.25, Marketing: 0.02, Travel: 0.05, Office Supplies: 0.05, Utilities: 0.13 }
+    HR:         { Salaries: 0.65, Software: 0.08, Marketing: 0.05, Travel: 0.07, Office Supplies: 0.10, Utilities: 0.05 }
+    Sales:      { Salaries: 0.55, Software: 0.07, Marketing: 0.08, Travel: 0.20, Office Supplies: 0.05, Utilities: 0.05 }
+    Marketing:  { Salaries: 0.38, Software: 0.08, Marketing: 0.42, Travel: 0.06, Office Supplies: 0.03, Utilities: 0.03 }
+    Finance:    { Salaries: 0.65, Software: 0.15, Marketing: 0.02, Travel: 0.05, Office Supplies: 0.08, Utilities: 0.05 }
+    Operations: { Salaries: 0.45, Software: 0.08, Marketing: 0.02, Travel: 0.10, Office Supplies: 0.10, Utilities: 0.25 }
+    R&D:        { Salaries: 0.60, Software: 0.20, Marketing: 0.02, Travel: 0.06, Office Supplies: 0.04, Utilities: 0.08 }
   marketing_category_lift_nov_dec: 1.4  # marketing spend spikes in Nov and Dec
+  tax_deductible_share:                # share of each category's expense rows that are tax deductible
+    { Salaries: 1.0, Software: 1.0, Utilities: 1.0, Office Supplies: 0.95, Travel: 0.80, Marketing: 0.85 }
 
 operating_budget:
   # actual_spend = sum of expenses for that department and quarter
