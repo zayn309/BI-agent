@@ -1,0 +1,80 @@
+{
+  "scenario": "bi_lite_v1",
+  "warning": "Answer key for tests and evals only. Never load this file into the agent's prompt, catalog, or tools.",
+  "effects": [
+    {
+      "id": "q4_lift",
+      "question": "How did November and December sales compare with January to October?",
+      "check": "ratio",
+      "expected": 1.30,
+      "tolerance": 0.05,
+      "reference_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM sale_date) AS mo, EXTRACT(YEAR FROM sale_date) AS yr, SUM(revenue) AS rev FROM sales GROUP BY 1, 2) SELECT AVG(rev) FILTER (WHERE mo IN (11, 12)) / AVG(rev) FILTER (WHERE mo BETWEEN 1 AND 10) FROM m"
+    },
+    {
+      "id": "revenue_growth_2025",
+      "question": "What was revenue growth from 2024 to 2025?",
+      "check": "ratio",
+      "expected": 1.18,
+      "tolerance": 0.04,
+      "reference_sql": "SELECT SUM(revenue) FILTER (WHERE EXTRACT(YEAR FROM sale_date) = 2025) / SUM(revenue) FILTER (WHERE EXTRACT(YEAR FROM sale_date) = 2024) FROM sales"
+    },
+    {
+      "id": "gold_revenue_share",
+      "question": "What share of revenue came from Gold customers?",
+      "check": "ratio",
+      "expected": 0.47,
+      "tolerance": 0.07,
+      "reference_sql": "SELECT SUM(s.revenue) FILTER (WHERE c.loyalty_tier = 'Gold') / SUM(s.revenue) FROM sales s JOIN customers c USING (customer_id)"
+    },
+    {
+      "id": "top_product_2025_revenue",
+      "question": "Which product brought in the most revenue in 2025?",
+      "check": "exact",
+      "expected": "SaaS Pro",
+      "reference_sql": "SELECT p.name FROM sales s JOIN products p USING (product_id) WHERE EXTRACT(YEAR FROM s.sale_date) = 2025 GROUP BY p.name ORDER BY SUM(s.revenue) DESC LIMIT 1"
+    },
+    {
+      "id": "top_product_avg_sale_revenue",
+      "question": "Which product has the highest average revenue per sale?",
+      "check": "exact",
+      "expected": "Enterprise Plan",
+      "reference_sql": "SELECT p.name FROM sales s JOIN products p USING (product_id) GROUP BY p.name ORDER BY AVG(s.revenue) DESC LIMIT 1"
+    },
+    {
+      "id": "regions_below_target_2026",
+      "question": "Which regions are below their 2026 target?",
+      "check": "set",
+      "expected": ["South"],
+      "reference_sql": "SELECT r.name FROM sales s JOIN regions r USING (region_id) WHERE EXTRACT(YEAR FROM s.sale_date) = 2026 GROUP BY r.region_id, r.name, r.target_revenue HAVING SUM(s.revenue) < r.target_revenue"
+    },
+    {
+      "id": "churn_ratio_after_price_change",
+      "question": "How did the cancel rate for subscriptions started after July 2025 compare with earlier ones?",
+      "check": "ratio",
+      "expected": 2.0,
+      "tolerance": 0.3,
+      "reference_sql": "SELECT (COUNT(*) FILTER (WHERE start_date >= DATE '2025-07-01' AND status = 'Canceled')::numeric / COUNT(*) FILTER (WHERE start_date >= DATE '2025-07-01')) / (COUNT(*) FILTER (WHERE start_date < DATE '2025-07-01' AND status = 'Canceled')::numeric / COUNT(*) FILTER (WHERE start_date < DATE '2025-07-01')) FROM subscriptions"
+    },
+    {
+      "id": "top_churn_reason_after_change",
+      "question": "What is the most common churn reason for subscriptions started after July 2025?",
+      "check": "exact",
+      "expected": "Price",
+      "reference_sql": "SELECT churn_reason FROM subscriptions WHERE start_date >= DATE '2025-07-01' AND status = 'Canceled' GROUP BY churn_reason ORDER BY COUNT(*) DESC LIMIT 1"
+    },
+    {
+      "id": "best_channel_conversions_per_dollar",
+      "question": "Which marketing channel had the most conversions per dollar spent?",
+      "check": "exact",
+      "expected": "Email",
+      "reference_sql": "SELECT channel FROM marketing GROUP BY channel ORDER BY SUM(conversions)::numeric / SUM(spend) DESC LIMIT 1"
+    },
+    {
+      "id": "departments_over_budget_10pct_2026",
+      "question": "Which department and quarter in 2026 went more than 10% over budget?",
+      "check": "set",
+      "expected": [{ "department": "Operations", "quarter": "Q2" }],
+      "reference_sql": "SELECT department, quarter FROM operating_budget WHERE year = 2026 AND actual_spend > allocated_budget * 1.10 ORDER BY 1, 2"
+    }
+  ]
+}
