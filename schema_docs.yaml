@@ -9,13 +9,14 @@ database:
   snapshot_date: 2026-11-30
   notes:
     - All data ends on the snapshot date 2026-11-30. Relative periods ("this month", "last quarter", "YTD") are relative to it, not to CURRENT_DATE.
+    - 2026 is a partial year (January to November). When comparing 2026 with an earlier year, compare January to November of both years, or say that 2026 is incomplete.
     - Money is USD. Text values are case-sensitive; use the exact allowed values listed below.
     - Yes/no columns are BOOLEAN (true/false), not 0/1.
     - Regions and products are referenced by region_id / product_id; join to regions / products for names.
 
 tables:
   sales:
-    description: Product sales transactions. The core fact table; most questions start here.
+    description: One-off product purchases (including one-off licenses of SaaS products). The core fact table; most questions start here. Recurring subscription revenue is NOT in this table; it is in subscriptions.
     grain: One row per sale.
     columns:
       sale_date: Date of the sale.
@@ -26,7 +27,7 @@ tables:
       revenue: Net revenue in USD = unit_price * quantity * (1 - discount). Already after discount, excludes tax. Use this for "revenue" / "sales".
 
   customers:
-    description: Customer accounts.
+    description: Customer accounts. Each customer buys in one region; a customer's region is the region_id on their sales.
     grain: One row per customer.
     columns:
       country: One of 'Egypt', 'Saudi Arabia', 'UAE', 'United Kingdom', 'United States'.
@@ -48,11 +49,11 @@ tables:
     columns:
       name: One of 'North', 'South', 'East', 'West'.
       manager: Regional manager, e.g. 'Manager_North'.
-      target_revenue: Revenue target in USD for 2026 (data runs to 2026-11-30). Compare with SUM(sales.revenue) for sales in 2026, by region_id.
+      target_revenue: Revenue target in USD for January to November 2026 (the whole 2026 data period). Compare with SUM(sales.revenue) for sales in 2026, by region_id.
 
   subscriptions:
-    description: Monthly subscription plans held by customers. Use for recurring revenue and churn.
-    grain: One row per subscription. A customer can have several.
+    description: Recurring monthly subscription plans held by customers. Use for recurring revenue (MRR) and churn. Separate from one-off purchases in sales; "revenue" without qualification means sales.revenue.
+    grain: One row per subscription. A customer can hold several different plans, but each plan at most once.
     columns:
       product_id: The subscribed plan. Only 'SaaS Basic', 'SaaS Pro', 'SaaS Elite' or 'Enterprise Plan'.
       monthly_price: Price per month in USD, fixed at the plan's price on start_date.
