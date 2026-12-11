@@ -8,7 +8,8 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+DATABASE_URL = os.environ["DATABASE_URL"]  # owner: data generator and tests
+AGENT_DATABASE_URL = os.environ["AGENT_DATABASE_URL"]  # read-only user: the agent's queries
 
 GOOGLE_API_KEY = os.environ["Google_API_KEY"]
 LLM_MODEL_SQL = os.environ["LLM_MODEL_SQL"]
