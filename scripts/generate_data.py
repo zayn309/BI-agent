@@ -257,6 +257,13 @@ def generate(scn: dict) -> dict[str, list[dict]]:
                  for i in range(n_cust)]
     multiplier = {t: v["purchase_multiplier"] for t, v in cs["loyalty_tiers"].items()}
     pool = CustomerPool(customers, lambda c: multiplier[c["loyalty_tier"]])
+    # Each customer has one home region; all their sales are recorded there.
+    # Blocks of 100 in signup order keep the region mix the same in every period.
+    region_shares = {r["id"]: r["sales_weight"] for r in scn["regions"]}
+    home_regions = []
+    for block_start in range(0, n_cust, 100):
+        home_regions += quota(rng, region_shares, min(100, n_cust - block_start))
+    home_region = {c["customer_id"]: home_regions[i] for i, c in enumerate(customers)}
 
     # Sales: monthly counts from yearly x monthly factors, Black Friday discounts
     ss = scn["sales"]
@@ -266,7 +273,6 @@ def generate(scn: dict) -> dict[str, list[dict]]:
     prod_w = [p["sales_weight"] for p in scn["products"]]
     qty_range = {p["id"]: p["quantity"] for p in scn["products"]}
     reg_ids = [r["id"] for r in scn["regions"]]
-    reg_w = [r["sales_weight"] for r in scn["regions"]]
     disc_vals = list(ss["base_discount_weights"])
     disc_w = list(ss["base_discount_weights"].values())
     bf = ss["black_friday"]
@@ -287,7 +293,7 @@ def generate(scn: dict) -> dict[str, list[dict]]:
             unit_price = prices.price(pid, d)
             discount = Decimal(str(discount)).quantize(CENT)
             sales.append(dict(
-                sale_date=d, region_id=rng.choices(reg_ids, reg_w)[0], product_id=pid,
+                sale_date=d, region_id=home_region[cust["customer_id"]], product_id=pid,
                 customer_id=cust["customer_id"], quantity=qty, unit_price=unit_price,
                 discount=discount,
                 revenue=(unit_price * qty * (1 - discount)).quantize(CENT, ROUND_HALF_UP),
@@ -315,9 +321,16 @@ def generate(scn: dict) -> dict[str, list[dict]]:
     term_w = list(sb["term_months_weights"].values())
     cutoff = cutoff_from_key(next(iter(sb["cancel_probability"])))
     subs = []
+    held = set()  # (customer_id, product_id): a customer holds each plan at most once
     for _ in range(scale["subscriptions"]):
-        cust, d = pool.pick(rng, date_between(rng, start, end), weighted=False)
         pid = rng.choices(sub_pids, sub_w)[0]
+        for _attempt in range(100):
+            cust, d = pool.pick(rng, date_between(rng, start, end), weighted=False)
+            if (cust["customer_id"], pid) not in held:
+                break
+        else:
+            raise ValueError("could not find a customer without this plan; lower scale.subscriptions")
+        held.add((cust["customer_id"], pid))
         subs.append(dict(customer_id=cust["customer_id"], product_id=pid,
                          monthly_price=prices.price(pid, d), start_date=d, end_date=None,
                          status="Active", churn_reason=None,
@@ -354,15 +367,23 @@ def generate(scn: dict) -> dict[str, list[dict]]:
     campaigns.sort(key=lambda c: c["campaign_date"])
     marketing = [{"campaign_id": i, **c} for i, c in enumerate(campaigns, 1)]
 
-    # Expenses: department monthly base split by category, then into individual rows
+    # Expenses: department monthly base split by that department's category mix,
+    # then into individual rows
     ex = scn["expenses"]
+    mixes = ex["department_category_share"]
+    for dept, mix in mixes.items():
+        if abs(sum(mix.values()) - 1) > 0.001:
+            raise ValueError(f"department_category_share for {dept} sums to {sum(mix.values()):.3f}, not 1")
     cells = []  # (year, month, department, category, amount)
     for y, m in months:
         for dept, base in ex["department_monthly_base"].items():
             total = base * rng.uniform(0.95, 1.05)
-            for cat, share in ex["category_share"].items():
+            for cat, share in mixes[dept].items():
                 lift = ex["marketing_category_lift_nov_dec"] if cat == "Marketing" and m in (11, 12) else 1.0
                 cells.append((y, m, dept, cat, money(total * share * lift)))
+    if scale["expense_rows"] < len(cells):  # every amount needs at least one row
+        raise ValueError(f"expense_rows={scale['expense_rows']} is too small: need at least {len(cells)} "
+                         f"(one row per month, department and category)")
     rows_per_cell = [scale["expense_rows"] // len(cells)] * len(cells)
     for i in rng.sample(range(len(cells)), scale["expense_rows"] - sum(rows_per_cell)):
         rows_per_cell[i] += 1
@@ -374,7 +395,8 @@ def generate(scn: dict) -> dict[str, list[dict]]:
         parts.append(amount - sum(parts, Decimal(0)))  # parts sum exactly to the cell amount
         for part in parts:
             exp_rows.append(dict(category=cat, amount=part, expense_date=date_between(rng, lo, hi),
-                                 department=dept, tax_deductible=rng.random() < 0.9))
+                                 department=dept,
+                                 tax_deductible=rng.random() < ex["tax_deductible_share"][cat]))
     exp_rows.sort(key=lambda e: e["expense_date"])
     expenses = [{"expense_id": i, **e} for i, e in enumerate(exp_rows, 1)]
 
