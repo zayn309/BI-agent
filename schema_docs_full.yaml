@@ -1,0 +1,217 @@
+# Business metadata for the FULL schema (15 tables), seeded by data/seed_db.py.
+# The lite schema (8 tables, scripts/generate_data.py) is documented in schema_docs.yaml.
+# catalog/metadata.py merges this with the live schema (columns, types, keys)
+# read from Postgres, so only meaning, units, allowed values and pitfalls go here.
+
+database:
+  dialect: postgresql
+  snapshot_date: 2026-11-30
+  notes:
+    - All data ends on the snapshot date 2026-11-30. Relative periods ("this month", "last quarter", "YTD") are relative to it, not to CURRENT_DATE.
+    - Money is USD. Text values are case-sensitive; use the exact allowed values listed below.
+    - Yes/no columns are BOOLEAN (true/false), not 0/1.
+    - Regions are referenced by region_id; join to regions for the name.
+    - Products are referenced by product_id; join to products for the name.
+
+tables:
+  sales:
+    description: Product sales transactions.
+    grain: One row per transaction.
+    columns:
+      revenue: Net revenue in USD = unit_price * quantity * (1 - discount). Already after discount, excludes tax. Use this for "revenue" / "sales".
+      date: Transaction date.
+      region_id: Region where the sale was made.
+      discount: Discount fraction applied. One of 0, 0.05, 0.1, 0.2.
+      quantity: Units sold, 1-5.
+      unit_price: List price per unit before discount (equals products.base_price).
+      tax: Tax in USD = revenue * regions.tax_rate. Not included in revenue.
+
+  customers:
+    description: Customer accounts.
+    grain: One row per customer.
+    columns:
+      country: One of 'USA', 'UK', 'India', 'Canada'.
+      signup_date: Date the account was created. No customer activity happens before it.
+      loyalty_tier: Based on rank by total_spend. 'Gold' = top 100, 'Silver' = next 150, 'Bronze' = rest.
+      total_spend: Lifetime revenue in USD. Equals SUM(sales.revenue) for the customer, so no join to sales is needed for it.
+      acquisition_channel: How the customer was acquired. One of 'FB', 'GAds', 'LI', 'Twitter', 'Organic', 'Referral', 'Email'.
+      last_login: Most recent login date.
+      age: Age in years, 20-60.
+
+  products:
+    description: Product catalog (7 products).
+    grain: One row per product.
+    columns:
+      name: One of 'SaaS Basic', 'SaaS Pro', 'SaaS Elite', 'Enterprise Plan', 'Consulting Hr', 'Hardware Key', 'Training Pack'.
+      category: One of 'Software', 'Enterprise', 'Service', 'Hardware', 'Content'.
+      base_price: List price per unit in USD.
+      production_cost: Cost per unit in USD. Margin per unit = base_price - production_cost.
+      stock_level: Total units in stock. Equals SUM(inventory.quantity_on_hand) for the product.
+      release_date: Launch date (all before 2023).
+      rating: Average review rating 1-5. Equals AVG(product_reviews.rating) for the product.
+      returns_count: Lifetime number of returns.
+      shelf_life_days: Shelf life. NULL for products that do not expire (software, services).
+
+  regions:
+    description: Sales regions (4).
+    grain: One row per region.
+    columns:
+      name: One of 'North', 'South', 'East', 'West'.
+      budget_allocated: Annual budget in USD.
+      target_revenue: Revenue target in USD for calendar year 2026 only. Compare with SUM(sales.revenue) for sales in 2026, by region_id.
+      active_reps: Number of active sales reps.
+      population_coverage: Population covered.
+      tax_rate: Sales tax rate as a fraction (0.08 = 8%).
+      seasonality_factor: Demand multiplier (1.0 = average).
+
+  subscriptions:
+    description: Monthly subscription plans held by customers. Use this table for churn rate and active subscriber counts.
+    grain: One row per subscription. A customer can have several.
+    columns:
+      plan_name: One of 'SaaS Basic', 'SaaS Pro', 'SaaS Elite', 'Enterprise Plan' (matches products.name).
+      monthly_price: Price per month in USD.
+      start_date: Subscription start.
+      expiry_date: End of the current paid period. For 'Active' it is after the snapshot date; for 'Canceled' it is the date the subscription ended.
+      status: One of 'Active', 'Canceled' (spelled with one 'l').
+      renewal_count: Number of monthly renewals so far.
+      churn_reason: Why it was canceled. One of 'Price', 'Service', 'Competitor', 'No Usage'. NULL when status = 'Active'.
+      auto_renew: Whether the subscription renews automatically. Always false for 'Canceled'.
+
+  churn_analysis:
+    description: Exit-survey details for a SAMPLE of 100 canceled subscriptions. Do not use it to count churn; use subscriptions.status = 'Canceled'.
+    grain: One row per surveyed canceled subscription.
+    columns:
+      sub_id: The canceled subscription.
+      churn_date: Date the subscription ended (equals subscriptions.expiry_date).
+      primary_reason: Main reason. Same as subscriptions.churn_reason. One of 'Price', 'Service', 'Competitor', 'No Usage'.
+      secondary_reason: Optional second reason, never equal to primary_reason. One of 'Price', 'Service', 'Competitor', 'No Usage', 'Missing Features', 'Onboarding', or NULL.
+      retention_offered: Whether a retention offer was made.
+      feedback_score: Survey score 1-10 (10 = best).
+      account_age_months: Months from customer signup to churn_date.
+      switch_to_competitor: Whether the customer moved to a competitor.
+      refund_granted: Whether a refund was issued.
+
+  support_tickets:
+    description: Customer support tickets.
+    grain: One row per ticket.
+    columns:
+      issue_type: One of 'Bug', 'Feature', 'Billing', 'Login'.
+      priority: One of 'High', 'Medium', 'Low'.
+      status: One of 'Open', 'Closed'.
+      created_date: Timestamp the ticket was opened.
+      resolved_date: Timestamp it was closed. NULL for 'Open' tickets.
+      agent_name: One of 'Agent Smith', 'Agent Doe', 'Agent Johnson'.
+      resolution_time_hrs: Hours from created_date to resolved_date. NULL for 'Open' tickets, so averages only cover closed tickets.
+      customer_satisfaction: CSAT score 1-5 (5 = best). NULL for 'Open' tickets.
+
+  product_reviews:
+    description: Customer reviews of products.
+    grain: One row per review.
+    columns:
+      rating: Star rating 1-5.
+      review_date: Date of the review (2024 onward).
+      sentiment_score: Text sentiment from -1 (negative) to 1 (positive).
+      verified_purchase: True when the customer has bought the product (has a matching row in sales).
+      helpful_votes: Number of "helpful" votes.
+      review_length: Length of the review text in characters.
+      platform: One of 'Web', 'iOS', 'Android'.
+
+  inventory:
+    description: Current stock per product per warehouse.
+    grain: One row per product per warehouse.
+    columns:
+      warehouse_location: One of 'WH_North', 'WH_South', 'WH_East', 'WH_Main'.
+      quantity_on_hand: Units in stock.
+      reorder_point: Restock threshold. Low stock means quantity_on_hand < reorder_point.
+      supplier_name: Supplier of the product.
+      last_restock_date: Date of the most recent restock.
+      unit_weight: Weight per unit in kg.
+      storage_cost: Storage cost per unit in USD.
+      bin_number: Storage bin label.
+
+  employee_performance:
+    description: Sales team members and their performance against quota.
+    grain: One row per sales employee.
+    columns:
+      role: One of 'Sales Rep', 'Senior Sales Rep', 'Account Executive'.
+      department: Always 'Sales'.
+      quota: Sales target in USD. Fixed per role (50,000 / 75,000 / 100,000).
+      actual_sales: Sales achieved in USD. Not linked to rows in sales.
+      bonus_percentage: Bonus % = actual_sales / quota * 10.
+      join_date: Hire date.
+      training_completed: Whether mandatory training is done.
+      review_score: Performance review score 3.0-5.0.
+
+  website_traffic:
+    description: Daily website analytics, split by device.
+    grain: One row per day per device_type.
+    columns:
+      sessions: Number of sessions.
+      users: Unique users.
+      bounce_rate: Percentage of single-page sessions (45.5 = 45.5%).
+      avg_session_duration: Average session length in seconds.
+      pageviews_per_session: Average pages viewed per session.
+      conversion_rate: Percentage = conversions / sessions * 100.
+      conversions: Number of conversions.
+      device_type: One of 'Desktop', 'Mobile'. Sum both rows for daily totals.
+      traffic_source: Largest traffic source that day. One of 'FB', 'GAds', 'LI', 'Twitter', 'Organic', 'Referral', 'Email'.
+
+  expenses:
+    description: Company expense records.
+    grain: One row per expense.
+    columns:
+      category: One of 'Travel', 'Software', 'Marketing', 'Office Supplies', 'Salaries', 'Utilities'.
+      amount: Amount in USD.
+      date: Expense date.
+      department: One of 'IT', 'HR', 'Sales', 'Marketing', 'Finance', 'Operations', 'R&D'.
+      vendor_name: Vendor paid.
+      payment_method: One of 'Card', 'Bank Transfer', 'Invoice'.
+      tax_deductible: Whether the expense is tax deductible.
+      approval_status: One of 'Approved', 'Pending', 'Rejected'. Count only 'Approved' for actual spend unless asked otherwise.
+
+  operating_budget:
+    description: Quarterly budget vs. actual spend per department, 2024-2026.
+    grain: One row per year, quarter and department.
+    columns:
+      year: 2024, 2025 or 2026.
+      quarter: One of 'Q1', 'Q2', 'Q3', 'Q4'.
+      department: Same values as expenses.department.
+      allocated_budget: Budget in USD.
+      actual_spend: Actual spend in USD. Reported independently; it does not equal SUM(expenses.amount).
+      variance: allocated_budget - actual_spend. NEGATIVE means overspend. Overspend % = (actual_spend - allocated_budget) / allocated_budget * 100.
+      approved_by: Always 'CFO'.
+      last_updated: Date of the last update (end of quarter).
+
+  marketing:
+    description: Marketing campaigns.
+    grain: One row per campaign.
+    columns:
+      name: Campaign name, e.g. 'Campaign_001'. Unique.
+      channel: One of 'FB', 'GAds', 'LI', 'Twitter', 'Organic', 'Referral', 'Email'.
+      spend: Campaign spend in USD.
+      clicks: Total clicks.
+      conversions: Total conversions.
+      date: Campaign launch date.
+      impressions: Total impressions.
+      roi: Estimated ROI = conversions * 100 / spend, assuming $100 revenue per conversion. An estimate, not linked to sales.
+      region_id: Target region.
+
+  competitor_metrics:
+    description: Yearly market data on competitors.
+    grain: One row per competitor per year.
+    columns:
+      competitor_name: One of 'Comp_A', 'Comp_B', 'Comp_C'.
+      product_name: Always 'Standard Plan', the competitor's offering comparable to our 'SaaS Pro'.
+      market_price: Competitor's monthly price in USD.
+      market_share: Market share percentage (12.5 = 12.5%).
+      rating: Average customer rating 1-5.
+      year: 2024, 2025 or 2026.
+      tech_score: Analyst technology score 0-10.
+      region: Always 'Global'. Not related to the regions table.
+      ad_spend_estimate: Estimated yearly ad spend in USD.
+
+# Joins without a foreign key. Foreign keys are read from the database.
+relationships:
+  - subscriptions.plan_name = products.name
+  - expenses.department = operating_budget.department (also match year/quarter from expenses.date)
+  - marketing.channel = customers.acquisition_channel = website_traffic.traffic_source (same channel codes)
