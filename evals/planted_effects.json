@@ -6,17 +6,17 @@
       "id": "q4_lift",
       "question": "How did November and December sales compare with January to October?",
       "check": "ratio",
-      "expected": 1.30,
+      "expected": 0.30,
       "tolerance": 0.05,
-      "reference_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM sale_date) AS mo, EXTRACT(YEAR FROM sale_date) AS yr, SUM(revenue) AS rev FROM sales GROUP BY 1, 2) SELECT AVG(rev) FILTER (WHERE mo IN (11, 12)) / AVG(rev) FILTER (WHERE mo BETWEEN 1 AND 10) FROM m"
+      "reference_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM sale_date) AS mo, EXTRACT(YEAR FROM sale_date) AS yr, SUM(revenue) AS rev FROM sales GROUP BY 1, 2) SELECT AVG(rev) FILTER (WHERE mo IN (11, 12)) / AVG(rev) FILTER (WHERE mo BETWEEN 1 AND 10) - 1 FROM m"
     },
     {
       "id": "revenue_growth_2025",
       "question": "What was revenue growth from 2024 to 2025?",
       "check": "ratio",
-      "expected": 1.18,
+      "expected": 0.18,
       "tolerance": 0.04,
-      "reference_sql": "SELECT SUM(revenue) FILTER (WHERE EXTRACT(YEAR FROM sale_date) = 2025) / SUM(revenue) FILTER (WHERE EXTRACT(YEAR FROM sale_date) = 2024) FROM sales"
+      "reference_sql": "SELECT SUM(revenue) FILTER (WHERE EXTRACT(YEAR FROM sale_date) = 2025) / SUM(revenue) FILTER (WHERE EXTRACT(YEAR FROM sale_date) = 2024) - 1 FROM sales"
     },
     {
       "id": "gold_revenue_share",
