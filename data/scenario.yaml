@@ -1,0 +1,110 @@
+# data/scenario.yaml
+# Planted effects for the BI demo database. The generator reads this file
+# and produces data with these effects. tests/test_scenario.py checks that
+# each effect in evals/planted_effects.json (the single answer key) shows up
+# in the generated data. Like the answer key, this file reveals the answers:
+# never load it into the agent's prompt, catalog or tools.
+# Values are starting points: tune them until the scenario tests pass.
+
+meta:
+  seed: 42                      # fixed seed, so every run produces the same data
+  start_date: 2023-01-01
+  end_date: 2026-11-30          # last full month before today (2026-12-11)
+  currency: USD                 # assumption, change if you want a different label
+  scale:
+    customers: 5000
+    sales: 20000
+    subscriptions: 3000
+    marketing_campaigns: 300
+    expense_rows: 6000
+
+# Products: the same 7 items as the original dump.
+# list_price is today's price. Price history is used for sales and subscriptions.
+# Tuned: Pro 0.22->0.30, Basic 0.25->0.22, Training 0.10->0.05, so SaaS Pro is the
+# top 2025 product (at 0.10, Training Pack's $500 price out-earned Pro).
+products:
+  - { id: 1, name: SaaS Pro,        category: Software,   sales_weight: 0.30, quantity: [1, 3],
+      price_history: [ { from: 2023-01-01, price: 99.99 }, { from: 2025-07-01, price: 119.99 } ] }
+  - { id: 2, name: SaaS Elite,      category: Software,   sales_weight: 0.12, quantity: [1, 3], list_price: 199.99 }
+  - { id: 3, name: SaaS Basic,      category: Software,   sales_weight: 0.22, quantity: [1, 4], list_price: 49.99 }
+  - { id: 4, name: Enterprise Plan, category: Enterprise, sales_weight: 0.03, quantity: [1, 2], list_price: 999.99 }
+  - { id: 5, name: Consulting Hr,   category: Service,    sales_weight: 0.10, quantity: [1, 3], list_price: 150.00 }
+  - { id: 6, name: Hardware Key,    category: Hardware,   sales_weight: 0.18, quantity: [1, 5], list_price: 25.00 }
+  - { id: 7, name: Training Pack,   category: Content,    sales_weight: 0.05, quantity: [1, 2], list_price: 500.00 }
+
+regions:
+  - { id: 1, name: North, manager: Manager_North, sales_weight: 0.35, achievement_2026: 1.05 }
+  - { id: 2, name: South, manager: Manager_South, sales_weight: 0.20, achievement_2026: 0.85 }   # planted miss
+  - { id: 3, name: East,  manager: Manager_East,  sales_weight: 0.25, achievement_2026: 1.02 }
+  - { id: 4, name: West,  manager: Manager_West,  sales_weight: 0.20, achievement_2026: 1.03 }
+  # target_revenue = actual Jan to Nov 2026 revenue / achievement_2026
+
+customers:
+  countries:  { Egypt: 0.40, Saudi Arabia: 0.20, UAE: 0.15, United Kingdom: 0.10, United States: 0.15 }
+  signup_year_weights: { 2023: 0.20, 2024: 0.30, 2025: 0.35, 2026: 0.15 }
+  loyalty_tiers:                       # weight = share of customers * purchase multiplier
+    Gold:   { share: 0.15, purchase_multiplier: 5.0 }
+    Silver: { share: 0.35, purchase_multiplier: 1.0 }
+    Bronze: { share: 0.50, purchase_multiplier: 1.0 }
+  acquisition_channels: [Email, FB, GAds, LI, Twitter, Organic, Referral]
+
+sales:
+  yearly_volume_factor:                # relative sales volume per year
+    2023: 0.85
+    2024: 1.00
+    2025: 1.16                         # tuned from 1.18: the Pro price rise adds revenue, so measured 2025/2024 growth averages ~1.19 across seeds
+    2026: 1.18
+  monthly_factor:                      # Nov and Dec are planted 30% above the rest (measured revenue lift)
+    # Tuned 1.3 -> 1.34: Black Friday discounts and averaging across growing years
+    # (2026 has no December) pull the measured lift ~3% below the volume factor.
+    { Jan: 1.0, Feb: 1.0, Mar: 1.0, Apr: 1.0, May: 1.0, Jun: 1.0,
+      Jul: 1.0, Aug: 1.0, Sep: 1.0, Oct: 1.0, Nov: 1.34, Dec: 1.34 }
+  black_friday:                        # last 7 days of November
+    discount: 0.20
+    probability: 0.6
+  base_discount_weights: { 0.00: 0.60, 0.05: 0.20, 0.10: 0.15, 0.20: 0.05 }
+
+subscriptions:
+  product_weights: { 1: 0.35, 2: 0.20, 3: 0.35, 4: 0.10 }   # SaaS and Enterprise only
+  term_months_weights: { 1: 0.40, 12: 0.60 }
+  cancel_probability:
+    before_2025_07_01: 0.15
+    from_2025_07_01: 0.30              # planted: churn doubles after the Pro price change
+  churn_reasons:
+    before_2025_07_01: { Price: 0.25, Competitor: 0.25, Service: 0.25, No Usage: 0.25 }
+    from_2025_07_01:   { Price: 0.60, Competitor: 0.20, Service: 0.10, No Usage: 0.10 }
+
+marketing:
+  channels:                            # conversions per dollar spent, with noise
+    Email:    { conversions_per_dollar: 0.12, spend: [500, 5000] }   # planted best channel
+    Organic:  { conversions_per_dollar: 0.10, spend: [200, 1500] }
+    Referral: { conversions_per_dollar: 0.08, spend: [500, 3000] }
+    GAds:     { conversions_per_dollar: 0.06, spend: [1000, 5000] }
+    FB:       { conversions_per_dollar: 0.05, spend: [1000, 5000] }
+    LI:       { conversions_per_dollar: 0.04, spend: [1000, 5000] }
+    Twitter:  { conversions_per_dollar: 0.03, spend: [500, 3000], yearly_decline: 0.20 }
+
+expenses:
+  department_monthly_base:             # total per department per month, before category split
+    IT: 90000
+    HR: 40000
+    Sales: 120000
+    Marketing: 110000
+    Finance: 60000
+    Operations: 130000
+    R&D: 150000
+  category_share:
+    Salaries: 0.55
+    Software: 0.12
+    Marketing: 0.10
+    Travel: 0.08
+    Office Supplies: 0.05
+    Utilities: 0.10
+  marketing_category_lift_nov_dec: 1.4  # marketing spend spikes in Nov and Dec
+
+operating_budget:
+  # actual_spend = sum of expenses for that department and quarter
+  # allocated_budget = actual_spend / ratio
+  normal_ratio: [0.92, 1.06]           # no normal cell exceeds 10% over budget
+  planted_overruns:
+    - { department: Operations, year: 2026, quarter: Q2, ratio: 1.25 }
