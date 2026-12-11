@@ -1,0 +1,7 @@
+# Business descriptions merged into the schema context by catalog/metadata.py
+tables:
+  # orders:
+  #   description: One row per customer order.
+  #   columns:
+  #     amount: Order total in USD, after discounts.
+  #     status: One of 'placed', 'shipped', 'cancelled'.
