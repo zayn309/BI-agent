@@ -1,8 +1,7 @@
 """Scenario tests: the generated data really contains every planted effect.
 
 Run before any agent eval. If these pass, a failed eval points at the agent,
-not the data. The session fixture regenerates data into a separate database
-(<DATABASE_URL db>_scenario_test), so your working database is never touched.
+not the data.
 
     pytest tests/test_scenario.py -v
 """
@@ -55,7 +54,7 @@ def scalar(engine, sql):
 def test_planted_effect(engine, effect):
     with engine.connect() as c:
         result = c.execute(text(effect["reference_sql"]))
-        rows = result.all()
+        cols, rows = list(result.keys()), result.all()
     expected, check = effect["expected"], effect["check"]
 
     if check == "ratio":
@@ -171,3 +170,4 @@ def _minmax(engine, table, col) -> tuple[date, date]:
 
 def test_generation_is_deterministic():
     assert gen.generate(SCENARIO) == gen.generate(SCENARIO)
+
