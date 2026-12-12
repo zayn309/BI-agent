@@ -1,0 +1,37 @@
+{
+  "warning": "Answer key for evals only. Never load this file into the agent's prompt, catalog, or tools.",
+  "about": "General questions the prompts were never tuned on. Expected values come from reference_sql on the bi database; each winner leads clearly, so the check is not a coin flip.",
+  "effects": [
+    {
+      "id": "top_travel_department_2025",
+      "question": "Which department spent the most on travel in 2025?",
+      "check": "exact",
+      "expected": "Sales",
+      "reference_sql": "SELECT department FROM expenses WHERE category = 'Travel' AND EXTRACT(YEAR FROM expense_date) = 2025 GROUP BY department ORDER BY SUM(amount) DESC LIMIT 1"
+    },
+    {
+      "id": "top_country_gold_customers",
+      "question": "Which country has the most Gold customers?",
+      "check": "exact",
+      "expected": "Egypt",
+      "reference_sql": "SELECT country FROM customers WHERE loyalty_tier = 'Gold' GROUP BY country ORDER BY COUNT(*) DESC LIMIT 1"
+    },
+    {
+      "id": "active_subscriptions_count",
+      "question": "How many subscriptions are currently active?",
+      "check": "ratio",
+      "form": "number: the count the answer gives, as a plain number",
+      "expected": 2368,
+      "tolerance": 0,
+      "reference_sql": "SELECT COUNT(*) FROM subscriptions WHERE status = 'Active'"
+    },
+    {
+      "id": "tax_deductible_share_2025",
+      "question": "What share of 2025 expenses was tax deductible?",
+      "check": "ratio",
+      "expected": 0.9644,
+      "tolerance": 0.01,
+      "reference_sql": "SELECT SUM(amount) FILTER (WHERE tax_deductible) / SUM(amount) FROM expenses WHERE EXTRACT(YEAR FROM expense_date) = 2025"
+    }
+  ]
+}
