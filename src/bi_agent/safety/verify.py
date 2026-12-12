@@ -23,16 +23,19 @@ def check_result(df: pd.DataFrame | None, truncated: bool = False) -> list[str]:
     if truncated:
         warnings.append(f"result was cut at {len(df)} rows; totals over it would be incomplete")
 
-    null_cols = [c for c in df.columns if df[c].isna().all()]
+    # By position, not name: a join can return two columns with the same name.
+    null_cols = [df.columns[i] for i in range(df.shape[1]) if df.iloc[:, i].isna().all()]
     if null_cols and len(null_cols) == len(df.columns):
         warnings.append("every value is NULL: probably no rows matched the filters")
     elif null_cols:
         warnings.append(f"columns with only NULL values: {', '.join(map(str, null_cols))}")
 
-    for c in df.select_dtypes("number").columns:
+    for i in range(df.shape[1]):
+        c, s = df.columns[i], df.iloc[:, i]
         name = str(c).lower()
-        if any(w in name for w in NON_NEGATIVE_WORDS) and "variance" not in name \
-                and "change" not in name and "diff" not in name and (df[c] < 0).any():
+        if pd.api.types.is_numeric_dtype(s) and any(w in name for w in NON_NEGATIVE_WORDS) \
+                and "variance" not in name and "change" not in name and "diff" not in name \
+                and (s < 0).any():
             warnings.append(f"{c} has negative values, which is unusual for this kind of column")
 
     if df.columns.duplicated().any():
