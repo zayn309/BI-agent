@@ -187,15 +187,15 @@ def _style(fig: go.Figure, measures: list[str], mode: str) -> go.Figure:
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font={"family": 'system-ui, -apple-system, "Segoe UI", sans-serif', "color": ink["text"], "size": 13},
-        margin={"l": 10, "r": 10, "t": 10, "b": 10},
+        margin={"l": 10, "r": 10, "t": 40, "b": 60},   # room for tilted ticks + axis title
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0,
                 "font": {"color": ink["muted"]}, "title": None},
         hoverlabel={"font": {"family": 'system-ui, "Segoe UI", sans-serif'}},
     )
     fig.update_xaxes(gridcolor=ink["grid"], linecolor=ink["axis"], tickfont={"color": ink["muted"]},
-                     title_font={"color": ink["muted"]}, zeroline=False, showgrid=horizontal)
+                     title_font={"color": ink["muted"]}, zeroline=False, showgrid=horizontal, automargin=True)
     fig.update_yaxes(gridcolor=ink["grid"], linecolor=ink["axis"], tickfont={"color": ink["muted"]},
-                     title_font={"color": ink["muted"]}, zeroline=False, showgrid=not horizontal)
+                     title_font={"color": ink["muted"]}, zeroline=False, showgrid=not horizontal, automargin=True)
     value_axis(title_text=_label(measures[0]) if len(measures) == 1 else None,
                **_tick_format(measures), rangemode="tozero")
     return fig
