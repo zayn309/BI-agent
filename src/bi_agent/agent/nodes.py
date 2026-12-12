@@ -15,6 +15,7 @@ from functools import lru_cache
 from bi_agent import config
 from bi_agent.agent import prompts as P
 from bi_agent.agent.state import AgentState
+from bi_agent.analysis import breakdown_facts
 from bi_agent.catalog.metadata import build_context, load_docs
 from bi_agent.catalog.schema import Table, introspect
 from bi_agent.db.engine import get_engine
@@ -61,7 +62,7 @@ def sql_agent(state: AgentState) -> dict:
         attempts = state.get("attempts", 0)
         prompt = P.sql_prompt(state["question"])
     draft = generate_json(prompt, P.SqlDraft, system=system)
-    out = {"sql": draft.sql.strip(), "explanation": draft.explanation,
+    out = {"sql": draft.sql.strip(), "explanation": draft.explanation, "kind": draft.kind,
            "attempts": attempts, "error": None}
     if not out["sql"]:  # the model says the data cannot answer this
         out["answer"] = draft.explanation
@@ -87,8 +88,14 @@ def execute(state: AgentState) -> dict:
 
 
 def verify(state: AgentState) -> dict:
-    """Python: flag empty, NULL, cut or implausible results."""
-    return {"warnings": check_result(state.get("df"), state.get("truncated", False))}
+    """Python: flag empty, NULL, cut or implausible results; for breakdowns, compute
+    which dimensions changed unevenly so the interpreter does not judge it by eye."""
+    warnings = check_result(state.get("df"), state.get("truncated", False))
+    facts = []
+    if state.get("kind") == "breakdown" and state.get("df") is not None and not state["df"].empty:
+        facts, more = breakdown_facts(state["df"])
+        warnings += more
+    return {"warnings": warnings, "facts": facts}
 
 
 def interpreter(state: AgentState) -> dict:
@@ -98,7 +105,7 @@ def interpreter(state: AgentState) -> dict:
     else:
         prompt = P.interpreter_prompt(state["question"], state.get("explanation", ""),
                                       state.get("df"), state.get("truncated", False),
-                                      state.get("warnings"))
+                                      state.get("warnings"), state.get("facts"))
     answer = generate_text(prompt, system=P.INTERPRETER_SYSTEM, model=config.LLM_MODEL_FAST)
     return {"answer": answer}
 
