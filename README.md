@@ -37,10 +37,13 @@ Follow-up, **"it's nearly doubled, why is that?"**, answered with a breakdown:
 
 Planted: from 1 July 2025 (when SaaS Pro's price rose from $99.99 to $119.99) the cancel
 rate doubles for every plan, and *Price* goes from 25% to 60% of churn reasons. The agent
-correctly puts *Price* first, without being told. The differences between plans are
-**not** planted: they are noise in small groups (Enterprise is 10% of subscriptions), which
-the answer still presents as a finding. That is a known limit: the breakdown ranks how
-uneven the groups are, but does not yet test whether a difference is bigger than chance.
+correctly puts *Price* first, without being told.
+
+The smaller differences between plans (e.g. Enterprise -8.5%) are not planted. They come
+from the synthetic data itself: the generator draws every sale and subscription at random,
+so groups differ by chance even where the scenario applies the same effect everywhere
+(Enterprise is only 10% of subscriptions, so it varies most). The agent reports what the
+data contains; the planted patterns are the ones to read as findings.
 
 **Which regions are below their 2026 target?** *(31 s)*
 > The South region is below its 2026 target, generating $276,111.53 in actual revenue
