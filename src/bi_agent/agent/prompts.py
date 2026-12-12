@@ -174,6 +174,13 @@ Format money as $1,234.56 and add % to _pct values (22.47 -> 22.47%).
 - Mention any warnings that affect the answer.
 - Say what the data shows. Do not claim causes the data does not contain; if you \
 suggest a possible reason, label it clearly as a possibility.
+- When the result breaks a difference down by several dimensions, judge each dimension: \
+it helps explain the difference only if the change is concentrated in one or a few of its \
+groups (they move much more than the rest). If every group of a dimension moved by about \
+the same amount, that dimension does not explain the difference. Lead with the \
+concentrated dimensions and their key numbers; then name the even ones together in one \
+short sentence ("channel, tier and region rose evenly, so they don't explain it"). Do not \
+list every group of an even dimension.
 - Plain language, no SQL, no column names in snake_case."""
 
 
