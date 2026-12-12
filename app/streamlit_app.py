@@ -39,7 +39,8 @@ def show_details(result: AnswerResult, steps: list[tuple[str, float]], index: in
     for w in result.warnings:
         st.warning(w, icon="⚠️")
     if result.df is not None and not result.df.empty:
-        fig = make_chart(result.df, dark=getattr(st.context.theme, "type", None) == "dark")
+        fig = make_chart(result.df, dark=getattr(st.context.theme, "type", None) == "dark",
+                         kind=result.kind)
         if fig is not None:
             st.plotly_chart(fig, theme=None, config={"displayModeBar": False}, key=f"chart_{index}")
         st.dataframe(result.df, hide_index=True, width="stretch")
