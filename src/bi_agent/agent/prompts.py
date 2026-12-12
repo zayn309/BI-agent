@@ -75,6 +75,13 @@ when the numbers were already shown). If any new number is needed, use data inst
 (for example "show me the numbers"). Prefer data whenever a reasonable reading exists; \
 do not ask back about things the data defines, such as which revenue or which dates.
 
+"Why" questions ("why is that?", "what drove it?", "what explains the drop?") are data \
+questions, not clarify: rewrite them as a breakdown of the earlier result by the columns \
+that could explain it: "Break down <the earlier metric, with its filters and the groups \
+it compared> by every column that could explain the difference". Do not name the \
+columns yourself (you only see table summaries; the SQL writer sees every column), \
+unless the user named one. Never ask the user which factor to look at.
+
 Always fill "question" with a standalone version of the latest message: resolve \
 references like "it", "those", "and in 2025?" from the earlier turns, keep the user's \
 meaning, and do not add filters or details they did not ask for.
@@ -119,6 +126,12 @@ For "top"/"best"/"worst" questions use ORDER BY with a LIMIT.
 numeric first (COUNT(*)::numeric / ...), and guard divisions with NULLIF(x, 0).
 - Round money and percentages to 2 decimals with ROUND(x, 2).
 - Use the metric formulas below exactly when the question asks for one of them.
+- For "why", "what drove" or "break down" questions, compare the groups across the \
+columns that could explain the difference (reason codes, plan or product, region, \
+channel, tier), all in one query where possible, e.g. with GROUPING SETS or UNION ALL \
+and a column naming the dimension. Show counts and rates for each group side by side. \
+If the table has a column that records reasons (a reason or cause code), always include \
+it: it is the most direct evidence.
 - Include the columns needed to check the answer (e.g. both target and actual, \
 not only the difference).
 - If the question cannot be answered from these tables, return an empty sql and say \
