@@ -33,14 +33,15 @@ if "messages" not in st.session_state:
     st.session_state.messages = []   # {"role", "content", "result"?, "steps"?}
 
 
-def show_details(result: AnswerResult, steps: list[tuple[str, float]]) -> None:
-    """SQL, table, warnings and step timings under an answer."""
+def show_details(result: AnswerResult, steps: list[tuple[str, float]], index: int) -> None:
+    """SQL, table, warnings and step timings under an answer. index: the message's
+    position in the chat, so each chart gets its own key."""
     for w in result.warnings:
         st.warning(w, icon="⚠️")
     if result.df is not None and not result.df.empty:
         fig = make_chart(result.df, dark=getattr(st.context.theme, "type", None) == "dark")
         if fig is not None:
-            st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
+            st.plotly_chart(fig, theme=None, config={"displayModeBar": False}, key=f"chart_{index}")
         st.dataframe(result.df, hide_index=True, width="stretch")
         if result.truncated:
             st.caption(f"Showing the first {len(result.df)} rows; the full result is larger.")
@@ -71,11 +72,11 @@ with st.sidebar:
 # --- chat history -------------------------------------------------------------
 
 st.title("Ask your data")
-for msg in st.session_state.messages:
+for i, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg.get("result"):
-            show_details(msg["result"], msg.get("steps", []))
+            show_details(msg["result"], msg.get("steps", []), i)
 
 # --- new question -------------------------------------------------------------
 
@@ -88,7 +89,8 @@ if question:
         st.markdown(question)
 
     with st.chat_message("assistant"):
-        status = st.status("Starting...", expanded=False)
+        status_slot = st.empty()   # live progress; cleared once the answer is shown
+        status = status_slot.status("Starting...", expanded=False)
         steps: list[tuple[str, float]] = []
         result = None
         t0 = started = time.perf_counter()
@@ -109,8 +111,10 @@ if question:
             st.error(f"I couldn't finish this question: {e}")
 
         if result:
+            status_slot.empty()    # the steps and timings live in "How I got this" now
+            index = len(st.session_state.messages)
             st.markdown(result.answer)
-            show_details(result, steps)
+            show_details(result, steps, index)
             st.session_state.messages.append({"role": "assistant", "content": result.answer,
                                               "result": result, "steps": steps,
                                               "question": question})
