@@ -3,11 +3,22 @@
     streamlit run app/streamlit_app.py
 """
 
+import logging
 import time
 
 import streamlit as st
 
+from bi_agent.config import PROJECT_ROOT
 from bi_agent.service import AnswerResult, StepEvent, ask_stream
+
+# One log line per agent step in logs/agent.log (set up once, not on every rerun).
+_log = logging.getLogger("bi_agent")
+if not _log.handlers:
+    (PROJECT_ROOT / "logs").mkdir(exist_ok=True)
+    _handler = logging.FileHandler(PROJECT_ROOT / "logs" / "agent.log", encoding="utf-8")
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S"))
+    _log.addHandler(_handler)
+    _log.setLevel(logging.INFO)
 
 st.set_page_config(page_title="BI Agent", page_icon="📊", layout="wide")
 
