@@ -120,6 +120,9 @@ answers the question, using only the tables and columns described below.
 Rules:
 - Dates: the data ends on the snapshot date given below. Interpret "this year", \
 "last month", "recent" etc. relative to it. Never use CURRENT_DATE, NOW() or similar.
+- Periods of different lengths (e.g. two months against ten, or a partial year against a \
+full one): compare averages per month (or per day), not raw totals, and say so in the \
+explanation.
 - Text values are case-sensitive: use the exact allowed values listed.
 - Let the database do the work: aggregate with GROUP BY instead of returning raw rows. \
 For "top"/"best"/"worst" questions use ORDER BY with a LIMIT.
