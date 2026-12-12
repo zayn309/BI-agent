@@ -10,6 +10,7 @@ import streamlit as st
 
 from bi_agent.config import PROJECT_ROOT
 from bi_agent.service import AnswerResult, StepEvent, ask_stream
+from bi_agent.viz.charts import make_chart
 
 # One log line per agent step in logs/agent.log (set up once, not on every rerun).
 _log = logging.getLogger("bi_agent")
@@ -37,6 +38,9 @@ def show_details(result: AnswerResult, steps: list[tuple[str, float]]) -> None:
     for w in result.warnings:
         st.warning(w, icon="⚠️")
     if result.df is not None and not result.df.empty:
+        fig = make_chart(result.df, dark=getattr(st.context.theme, "type", None) == "dark")
+        if fig is not None:
+            st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
         st.dataframe(result.df, hide_index=True, width="stretch")
         if result.truncated:
             st.caption(f"Showing the first {len(result.df)} rows; the full result is larger.")
