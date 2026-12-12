@@ -4,9 +4,56 @@ Ask business questions in plain English and get an answer, a chart and the SQL
 behind it. A LangGraph agent turns the question into a read-only PostgreSQL
 query, checks and runs it, and explains the result. Gemini writes the SQL.
 
-Example questions: *"Monthly sales revenue in 2026 by region"*, *"Which marketing
-channel had the lowest cost per conversion?"*, and follow-ups such as *"why did it change?"*,
-which get a breakdown of the change by every dimension that could explain it.
+## Examples
+
+The demo data is generated with business patterns planted in it (a Q4 sales lift, a
+churn jump after a mid-2025 price change, a region missing its target, a department
+overspending), so there are known right answers to test against. These are the
+agent's real answers, copied verbatim (shortened where marked ...): from the eval run of
+2026-12-12, and the "why" follow-up from a test conversation the same day.
+
+**How did November and December sales compare with January to October?** *(53 s)*
+> November and December sales averaged $135,776.51 per month across 7 total months, which
+> was higher than the January to October average of $104,518.80 per month across 40 total
+> months. ...
+
+Planted: about +30% per month in Nov–Dec. Graded value 0.299 ✅
+
+**How did the cancel rate for subscriptions started after July 2025 compare with earlier ones?** *(32 s)*
+> Subscriptions started after July 2025 had a higher cancel rate of 30.49% compared to
+> 15.31% for those started on or before July 31, 2025. ...
+
+Planted: about 2× the cancel rate. Graded value 1.99 ✅
+
+Follow-up, **"it's nearly doubled, why is that?"**, answered with a breakdown:
+> The total subscription churn rate increased from 15.31 to 30.49 (+99.2%) for
+> subscriptions started after July 2025 compared to those started in July 2025 or
+> earlier. This overall increase was concentrated in specific segments:
+> - Churn Reason: Price +320.9%, Competitor +63.6%, Service -9.7%, No Usage -18.1%
+> - Plan: SaaS Pro +133.2%, SaaS Elite +115.7%, SaaS Basic +92.9%, Enterprise Plan -8.5%
+> - Acquisition Channel: LI +162.4%, Referral +140.3%, FB +44.3%, Organic +71.0%
+>
+> ...
+
+Planted: from 1 July 2025 (when SaaS Pro's price rose from $99.99 to $119.99) the cancel
+rate doubles for every plan, and *Price* goes from 25% to 60% of churn reasons. The agent
+correctly puts *Price* first, without being told. The differences between plans are
+**not** planted: they are noise in small groups (Enterprise is 10% of subscriptions), which
+the answer still presents as a finding. That is a known limit: the breakdown ranks how
+uneven the groups are, but does not yet test whether a difference is bigger than chance.
+
+**Which regions are below their 2026 target?** *(31 s)*
+> The South region is below its 2026 target, generating $276,111.53 in actual revenue
+> against a target of $324,837.09, resulting in a shortfall of -$48,725.56. ...
+
+**Which department and quarter in 2026 went more than 10% over budget?** *(19 s)*
+> In Q2 2026, the Operations department went more than 10% over budget, with an actual
+> spend of $397,903.92 against an allocated budget of $318,323.14, resulting in a 25.0%
+> overspend. ...
+
+**Which marketing channel had the most conversions per dollar spent?** *(24 s)*
+> Email was the marketing channel with the most conversions per dollar spent, achieving
+> 0.1185 conversions per dollar with a total of 14,812 conversions and $124,944.72 in spend.
 
 ## How it works
 
