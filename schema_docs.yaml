@@ -55,7 +55,7 @@ tables:
     description: Recurring monthly subscription plans held by customers. Use for recurring revenue (MRR) and churn. Separate from one-off purchases in sales; "revenue" without qualification means sales.revenue.
     grain: One row per subscription. A customer can hold several different plans, but each plan at most once.
     columns:
-      product_id: The subscribed plan. Only 'SaaS Basic', 'SaaS Pro', 'SaaS Elite' or 'Enterprise Plan'. "By plan", "by product" or "by product type" means by products.name; products.category puts the three SaaS plans together under 'Software', which hides differences between them.
+      product_id: The subscribed plan. Only 'SaaS Basic', 'SaaS Pro', 'SaaS Elite' or 'Enterprise Plan'. "By plan", "by product" or "by product type" means by products.name; products.category groups the three SaaS plans under 'Software'.
       monthly_price: Price per month in USD, fixed at the plan's price on start_date.
       start_date: Subscription start date.
       end_date: Date the subscription ended (churn date). NULL exactly when status = 'Active'. Use it for churn over time.
