@@ -108,6 +108,9 @@ class SqlDraft(BaseModel):
                                  "data cannot answer the question.")
     explanation: str = Field(description="One sentence on what the query computes, or why "
                                          "the data cannot answer the question.")
+    kind: Literal["normal", "breakdown"] = Field(
+        default="normal", description="breakdown when the query follows the breakdown "
+                                      "column contract; normal otherwise.")
 
 
 SQL_SYSTEM = """\
@@ -126,12 +129,20 @@ For "top"/"best"/"worst" questions use ORDER BY with a LIMIT.
 numeric first (COUNT(*)::numeric / ...), and guard divisions with NULLIF(x, 0).
 - Round money and percentages to 2 decimals with ROUND(x, 2).
 - Use the metric formulas below exactly when the question asks for one of them.
-- For "why", "what drove" or "break down" questions, compare the groups across the \
-columns that could explain the difference (reason codes, plan or product, region, \
-channel, tier), all in one query where possible, e.g. with GROUPING SETS or UNION ALL \
-and a column naming the dimension. Show counts and rates for each group side by side. \
-If the table has a column that records reasons (a reason or cause code), always include \
-it: it is the most direct evidence.
+- Breakdowns ("why", "what drove", "break down" a difference between two periods or two \
+groups): set kind to "breakdown" and return exactly these columns, in one query \
+(UNION ALL across dimensions), one row per group:
+    dimension     text: the dimension in plain words, e.g. 'Region', 'Churn Reason'
+    grp           text: the group, e.g. 'North'
+    value_before  the metric for the earlier or baseline side
+    value_after   the metric for the later or compared side (same metric and unit)
+  The first row is the whole population: dimension 'Total', grp 'All'. Then include \
+every group of every column that could explain the difference (reason codes, plan or \
+product, region, channel, tier, country). If the table has a column that records reasons \
+(a reason or cause code), always include it: it is the most direct evidence. For a rate, \
+every group's value is that group's rate (for reason codes: the share of all rows in the \
+side with that reason). Extra columns, such as counts, may follow the four. For all \
+other questions kind is "normal".
 - Include the columns needed to check the answer (e.g. both target and actual, \
 not only the difference).
 - If the question cannot be answered from these tables, return an empty sql and say \
@@ -174,21 +185,25 @@ Format money as $1,234.56 and add % to _pct values (22.47 -> 22.47%).
 - Mention any warnings that affect the answer.
 - Say what the data shows. Do not claim causes the data does not contain; if you \
 suggest a possible reason, label it clearly as a possibility.
-- When the result breaks a difference down by several dimensions, judge each dimension: \
-it helps explain the difference only if the change is concentrated in one or a few of its \
-groups (they move much more than the rest). If every group of a dimension moved by about \
-the same amount, that dimension does not explain the difference. Lead with the \
-concentrated dimensions and their key numbers; then name the even ones together in one \
-short sentence ("channel, tier and region rose evenly, so they don't explain it"). Do not \
-list every group of an even dimension.
+- When "Computed breakdown facts" are given, base the explanation on them and not on \
+your own reading of the table: they rank the dimensions from most to least uneven. Lead \
+with the top-ranked dimensions and their standout groups (at most 3 bullets, one per \
+dimension, giving each named group's % change only, not its before and after values); \
+put any other uneven dimensions in one short sentence; name the dimensions marked even \
+together in one short sentence as not explaining the change. Do not list every group. Say "accounted for" or "was concentrated \
+in", not "drove" or "caused".
 - Plain language, no SQL, no column names in snake_case."""
 
 
 def interpreter_prompt(question: str, explanation: str, df: pd.DataFrame | None,
-                       truncated: bool, warnings: list[str] | None) -> str:
+                       truncated: bool, warnings: list[str] | None,
+                       facts: list[str] | None = None) -> str:
     parts = [f"Question: {question}",
              f"What the query computed: {explanation}",
              f"Result ({0 if df is None else len(df)} rows, CSV):\n{format_result(df)}"]
+    if facts:
+        parts.append("Computed breakdown facts (exact, ranked most uneven first):\n"
+                     + "\n".join(f"- {f}" for f in facts))
     if truncated:
         parts.append("Note: the result was cut at the row limit; more rows exist.")
     if warnings:
