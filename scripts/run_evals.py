@@ -3,7 +3,7 @@
     python scripts/run_evals.py                  # all questions
     python scripts/run_evals.py --only q4_lift   # one question (repeatable)
 
-For each effect in evals/planted_effects.json:
+For each question in evals/planted_effects.json and evals/general_questions.json:
   1. ask the agent the question (same entry point as the app, no history)
   2. a judge LLM reads the agent's answer and extracts the value in the form the check
      needs (it is NOT shown the expected answer, only the form, so it cannot be nudged)
@@ -32,7 +32,8 @@ from bi_agent.db.executor import run_query
 from bi_agent.llm import generate_json
 from bi_agent.service import ask
 
-ANSWER_KEY = ROOT / "evals" / "planted_effects.json"
+ANSWER_KEYS = [ROOT / "evals" / "planted_effects.json",   # effects planted in the data
+               ROOT / "evals" / "general_questions.json"]  # untuned general questions
 RESULTS_DIR = ROOT / "evals" / "results"
 
 
@@ -59,6 +60,8 @@ answer does not give it, set found to false."""
 
 def form_of(effect: dict) -> str:
     """How the judge should express the value, without revealing the expected answer."""
+    if "form" in effect:
+        return effect["form"]
     check, eid = effect["check"], effect["id"]
     if check == "exact":
         return "names: the single name the answer gives as the answer (one item)"
@@ -125,7 +128,7 @@ def main() -> int:
     parser.add_argument("--only", action="append", help="effect id to run (repeatable)")
     args = parser.parse_args()
 
-    effects = json.loads(ANSWER_KEY.read_text(encoding="utf-8"))["effects"]
+    effects = [e for key in ANSWER_KEYS for e in json.loads(key.read_text(encoding="utf-8"))["effects"]]
     if args.only:
         effects = [e for e in effects if e["id"] in args.only]
         if not effects:
