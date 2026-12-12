@@ -19,6 +19,9 @@ import re
 
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+from bi_agent.analysis import is_breakdown, split_changes
 
 # Categorical slots, fixed order (validated light on #ffffff, dark on #191919).
 PALETTE = {
@@ -103,10 +106,12 @@ def _tick_format(cols: list[str]) -> dict:
 
 # --- figure -------------------------------------------------------------------
 
-def make_chart(df: pd.DataFrame | None, dark: bool = False) -> go.Figure | None:
+def make_chart(df: pd.DataFrame | None, dark: bool = False, kind: str = "normal") -> go.Figure | None:
     """Pick a chart for the result, or return None when a table says it better."""
     if df is None or len(df) < 2 or df.columns.duplicated().any():
         return None
+    if kind == "breakdown":
+        return _breakdown(df, "dark" if dark else "light")
     times, cats, nums = _roles(df)
     if not nums:
         return None
@@ -180,9 +185,49 @@ def _bars(df, cat, group, measures, colors) -> go.Figure | None:
     return fig
 
 
-def _style(fig: go.Figure, measures: list[str], mode: str) -> go.Figure:
+def _breakdown(df: pd.DataFrame, mode: str) -> go.Figure | None:
+    """One panel per dimension, most uneven first: each group's % change as a bar, with a
+    line at the overall change, so the groups that moved more or less than average stand out."""
+    if not is_breakdown(df):
+        return None
+    total, groups = split_changes(df)
+    if groups.empty:
+        return None
+    overall = None if total.empty else total["change"].iloc[0]
+    spread = groups.groupby("dimension", sort=False)["change"].agg(lambda s: s.max() - s.min())
+    dims = list(spread.sort_values(ascending=False).index)   # same order as the facts
+    sizes = [int((groups["dimension"] == d).sum()) for d in dims]
+    fig = make_subplots(rows=len(dims), cols=1, shared_xaxes=True, subplot_titles=dims,
+                        row_heights=sizes, vertical_spacing=min(0.08, 0.35 / len(dims)))
     ink = INK[mode]
-    horizontal = any(getattr(t, "orientation", None) == "h" for t in fig.data)
+    for row, dim in enumerate(dims, 1):
+        part = groups[groups["dimension"] == dim].sort_values("change", ascending=False)
+        fig.add_trace(go.Bar(
+            x=part["change"], y=part["grp"].astype(str), orientation="h", showlegend=False,
+            marker={"color": PALETTE[mode][0], "cornerradius": 4},
+            hovertemplate="%{y}: %{x:+.1f}%<extra></extra>",
+        ), row=row, col=1)
+        fig.update_yaxes(autorange="reversed", row=row, col=1)
+        if overall is not None and pd.notna(overall):
+            fig.add_vline(x=overall, line={"color": ink["text"], "width": 1}, row=row, col=1)
+    if overall is not None and pd.notna(overall):
+        fig.add_annotation(x=overall, y=1, xref="x", yref="paper", yanchor="bottom", showarrow=False,
+                           text=f"overall {overall:+.1f}%", font={"size": 12, "color": ink["muted"]})
+    fig.update_layout(height=max(300, 60 + 26 * sum(sizes) + 45 * len(dims)), bargap=0.3,
+                      hovermode="closest")
+    for d in dims:
+        fig.update_annotations(selector={"text": d}, x=0, xanchor="left",
+                               font={"size": 13, "color": ink["muted"]})
+    fig = _style(fig, ["change_pct"], mode, horizontal=True)
+    fig.update_xaxes(title_text=None)
+    fig.update_xaxes(title_text="Change from before to after (%)", row=len(dims), col=1)
+    return fig
+
+
+def _style(fig: go.Figure, measures: list[str], mode: str, horizontal: bool | None = None) -> go.Figure:
+    ink = INK[mode]
+    if horizontal is None:   # values run along x for horizontal bars
+        horizontal = any(getattr(t, "orientation", None) == "h" for t in fig.data)
     value_axis = fig.update_xaxes if horizontal else fig.update_yaxes
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
