@@ -43,6 +43,8 @@ class AnswerResult:
     df: pd.DataFrame | None = None
     truncated: bool = False
     warnings: list[str] = field(default_factory=list)
+    kind: str = "normal"             # "breakdown" when the result follows the analysis.py contract
+    facts: list[str] = field(default_factory=list)
 
     def as_turn(self, user_question: str) -> Turn:
         return {"question": user_question, "sql": self.sql, "answer": self.answer}
@@ -76,6 +78,8 @@ def ask_stream(question: str, history: list[Turn] | None = None) -> Iterator[Ste
         df=final.get("df"),
         truncated=final.get("truncated", False),
         warnings=final.get("warnings") or [],
+        kind=final.get("kind") or "normal",
+        facts=final.get("facts") or [],
     )
 
 
@@ -87,11 +91,11 @@ def _log_step(node: str, secs: float, out: dict) -> None:
     elif node == "orchestrator":
         detail = f"route={out.get('route')} question={out.get('question')!r}"
     elif node == "sql_agent":
-        detail = f"attempt={out.get('attempts', 0)} sql={' '.join(str(out.get('sql')).split())}"
+        detail = f"attempt={out.get('attempts', 0)} kind={out.get('kind')} sql={' '.join(str(out.get('sql')).split())}"
     elif node == "execute":
         detail = f"rows={len(out['df']) if out.get('df') is not None else 0} truncated={out.get('truncated')}"
-    elif node == "verify" and out.get("warnings"):
-        detail = f"warnings={out['warnings']}"
+    elif node == "verify" and (out.get("warnings") or out.get("facts")):
+        detail = f"warnings={out.get('warnings')} facts={out.get('facts')}"
     log.info("  %-12s %6.1fs  %s", node, secs, detail)
 
 
