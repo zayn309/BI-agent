@@ -5,3 +5,4 @@ __pycache__/
 data/*.duckdb
 .pytest_cache/
 logs/
+evals/results/
